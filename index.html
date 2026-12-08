@@ -117,6 +117,8 @@
     transition: border-color 0.15s, color 0.15s;
   }
   .btn-logout:hover { border-color: #ff6b7a; color: #ff6b7a; }
+  .btn-portail { text-decoration: none; display: inline-flex; align-items: center; }
+  .btn-portail:hover { border-color: var(--accent, #7c6cf0); color: var(--accent, #7c6cf0); }
   .theme-switch { position: relative; width: 50px; height: 26px; cursor: pointer; }
   .theme-switch input { display: none; }
   .theme-track { position: absolute; inset: 0; background: var(--surface2); border-radius: 99px; border: 1.5px solid var(--border); transition: background var(--transition); display: flex; align-items: center; padding: 3px; }
@@ -426,6 +428,7 @@
       <span class="sync-dot syncing" id="syncDot" title="Synchronisation…"></span>
     </div>
     <div class="header-right">
+      <a class="btn-logout btn-portail" href="/portail/" title="Retour au portail">Portail</a>
       <div class="user-pill">
         <span class="dot"></span>
         <span id="userEmail"></span>
