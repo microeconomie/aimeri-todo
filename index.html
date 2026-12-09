@@ -119,6 +119,10 @@
   .btn-logout:hover { border-color: #ff6b7a; color: #ff6b7a; }
   .btn-portail { text-decoration: none; display: inline-flex; align-items: center; }
   .btn-portail[hidden] { display: none; }
+  .pending-screen { min-height: 100vh; align-items: center; justify-content: center; padding: 20px; }
+  .pending-title { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.15rem; margin-bottom: 10px; text-align: center; }
+  .pending-text { font-size: 0.9rem; line-height: 1.55; color: var(--text-muted); margin-bottom: 20px; text-align: center; }
+  .pending-text b { color: var(--text); font-weight: 600; word-break: break-all; }
   .btn-portail:hover { border-color: var(--accent, #7c6cf0); color: var(--accent, #7c6cf0); }
   .theme-switch { position: relative; width: 50px; height: 26px; cursor: pointer; }
   .theme-switch input { display: none; }
@@ -499,6 +503,15 @@
 <!-- ═══════════════════════════════════════════════════════════
      APP SCREEN
 ════════════════════════════════════════════════════════════ -->
+<div id="pendingScreen" style="display:none" class="pending-screen">
+  <div class="auth-card">
+    <div class="auth-logo"><span class="auth-logo-text">Aimeri · Todo</span></div>
+    <p class="pending-title">Accès en attente</p>
+    <p class="pending-text">Ton compte <b id="pendingEmail"></b> existe bien, mais il n'a pas encore accès à Aimeri Todo. Demande un lien d'invitation à la personne qui gère l'app, puis ouvre-le en étant connecté(e) avec ce compte.</p>
+    <button class="auth-btn" onclick="doLogout()">Se déconnecter</button>
+  </div>
+</div>
+
 <div id="appScreen">
   <header>
     <div class="logo-wrap">
@@ -779,21 +792,32 @@ function showApp(user) {
   document.getElementById('userEmail').textContent = user.email;
   document.getElementById('authScreen').style.display = 'none';
   document.getElementById('appScreen').classList.add('visible');
-  updatePortailButton(user);
 }
-// Le bouton Portail ne s'affiche que si le compte a accès à au moins une autre app
-// (table Supabase app_access). Masqué par défaut, et en cas d'erreur.
-async function updatePortailButton(user) {
+// Accès aux apps (table Supabase app_access, chaque compte ne lit que ses propres lignes).
+// Renvoie null en cas d'erreur réseau : on laisse alors l'app tenter de charger (la base protège quand même).
+async function fetchMyAccess() {
+  try {
+    const { data, error } = await sb.from('app_access').select('app');
+    if (error) return null;
+    return new Set((data || []).map(r => r.app));
+  } catch (e) { return null; }
+}
+// Bouton Portail : seulement pour l'admin ou un compte qui a accès à au moins 2 apps.
+function updatePortailButton(acc) {
   const btn = document.getElementById('btnPortail');
   if (!btn) return;
-  btn.hidden = true;
-  try {
-    const { data, error } = await sb.from('app_access').select('app').limit(1);
-    if (currentUser && currentUser.id === user.id) btn.hidden = !!error || !(data && data.length);
-  } catch (e) { btn.hidden = true; }
+  const apps = acc ? [...acc].filter(a => a !== 'admin').length : 0;
+  btn.hidden = !(acc && (acc.has('admin') || apps >= 2));
+}
+function showPending(user) {
+  document.getElementById('authScreen').style.display = 'none';
+  document.getElementById('appScreen').classList.remove('visible');
+  document.getElementById('pendingEmail').textContent = user.email || '';
+  document.getElementById('pendingScreen').style.display = 'flex';
 }
 function showAuth() {
   currentUser = null;
+  document.getElementById('pendingScreen').style.display = 'none';
   document.getElementById('authScreen').style.display = 'flex';
   document.getElementById('appScreen').classList.remove('visible');
   tasks = []; renderAll();
@@ -801,7 +825,11 @@ function showAuth() {
 
 let _loadingTasks = false;
 async function startApp(user) {
+  const acc = await fetchMyAccess();
+  if (acc && !acc.has('aimeri-todo')) { currentUser = user; showPending(user); return; }
+  document.getElementById('pendingScreen').style.display = 'none';
   showApp(user);
+  updatePortailButton(acc);
   if (_loadingTasks) return;
   _loadingTasks = true;
   await loadTasks();
