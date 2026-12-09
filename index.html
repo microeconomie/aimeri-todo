@@ -118,6 +118,7 @@
   }
   .btn-logout:hover { border-color: #ff6b7a; color: #ff6b7a; }
   .btn-portail { text-decoration: none; display: inline-flex; align-items: center; }
+  .btn-portail[hidden] { display: none; }
   .btn-portail:hover { border-color: var(--accent, #7c6cf0); color: var(--accent, #7c6cf0); }
   .theme-switch { position: relative; width: 50px; height: 26px; cursor: pointer; }
   .theme-switch input { display: none; }
@@ -523,7 +524,7 @@
       <span class="sync-dot syncing" id="syncDot" title="Synchronisation…"></span>
     </div>
     <div class="header-right">
-      <a class="btn-logout btn-portail" href="/portail/" title="Retour au portail">Portail</a>
+      <a class="btn-logout btn-portail" id="btnPortail" href="/portail/" title="Retour au portail" hidden>Portail</a>
       <div class="user-pill">
         <span class="dot"></span>
         <span id="userEmail"></span>
@@ -778,6 +779,18 @@ function showApp(user) {
   document.getElementById('userEmail').textContent = user.email;
   document.getElementById('authScreen').style.display = 'none';
   document.getElementById('appScreen').classList.add('visible');
+  updatePortailButton(user);
+}
+// Le bouton Portail ne s'affiche que si le compte a accès à au moins une autre app
+// (table Supabase app_access). Masqué par défaut, et en cas d'erreur.
+async function updatePortailButton(user) {
+  const btn = document.getElementById('btnPortail');
+  if (!btn) return;
+  btn.hidden = true;
+  try {
+    const { data, error } = await sb.from('app_access').select('app').limit(1);
+    if (currentUser && currentUser.id === user.id) btn.hidden = !!error || !(data && data.length);
+  } catch (e) { btn.hidden = true; }
 }
 function showAuth() {
   currentUser = null;
